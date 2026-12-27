@@ -43,6 +43,7 @@ function StatsScreen({ stats }) {
       'filename_screenshot': '📸',
       'filename_google pixel': '📱',
       'filename_android': '🤖',
+      'filename_video': '🎬',
       'mtime': '📅',
       'current': '🕐'
     };

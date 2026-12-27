@@ -59,6 +59,20 @@ class DateExtractor {
           parseInt(match[5]),
           parseInt(match[6])
         )
+      },
+      {
+        name: 'Video',
+        regex: /VID_(\d{4})(\d{2})(\d{2})_.+\.(mp4|mov|avi|mkv)$/i,
+        extract: (match) => {
+          const year = parseInt(match[1], 10);
+          const month = parseInt(match[2], 10) - 1;
+          const day = parseInt(match[3], 10);
+          const date = new Date(year, month, day);
+          if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
+            return null;
+          }
+          return date;
+        }
       }
     ];
   }
