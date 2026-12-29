@@ -89,9 +89,10 @@ class FileProcessor {
    * 6. Index in database
    */
   async processUploadedFile(fileBuffer, originalFilename, mimeType, options = {}) {
-    // Step 1: Convert HEIC to JPEG if enabled
+    // Step 1: Convert HEIC to JPEG if enabled (or required for scaling down)
     const heicAutoConvert = process.env.HEIC_AUTO_CONVERT === 'true';
-    if (heicAutoConvert && this.heicConverter.isHeic(originalFilename)) {
+    const scaleRequested = this.shouldScaleDown(options);
+    if ((heicAutoConvert || scaleRequested) && this.heicConverter.isHeic(originalFilename)) {
       console.log(`Converting HEIC file: ${originalFilename}`);
       const converted = await this.heicConverter.convertToJpeg(fileBuffer, originalFilename);
       fileBuffer = converted.buffer;
@@ -298,7 +299,8 @@ class FileProcessor {
     let wasScaled = false;
     
     const heicAutoConvert = process.env.HEIC_AUTO_CONVERT === 'true';
-    if (heicAutoConvert && this.heicConverter.isHeic(originalFilename)) {
+    const scaleRequested = this.shouldScaleDown(options);
+    if ((heicAutoConvert || scaleRequested) && this.heicConverter.isHeic(originalFilename)) {
       console.log(`Converting HEIC file from input: ${originalFilename}`);
       const converted = await this.heicConverter.convertFile(filePath);
       convertedBuffer = converted.buffer;
@@ -335,9 +337,9 @@ class FileProcessor {
       };
     }
 
-    // Step 4: Extract date (use filePath while it still exists on disk for EXIF/mtime)
-    const { date, source } = convertedBuffer
-      ? this.dateExtractor.extractDate(null, filenameToUse)
+    // Step 4: Extract date (use outputBuffer for EXIF if converted/scaled, else filePath)
+    const { date, source } = outputBuffer
+      ? this.dateExtractor.extractDate(outputBuffer, filenameToUse, filePath)
       : this.dateExtractor.extractDate(filePath, filenameToUse);
     const datePath = this.dateExtractor.formatDateForPath(date);
 

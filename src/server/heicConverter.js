@@ -28,8 +28,10 @@ class HeicConverter {
    */
   async convertToJpeg(inputBuffer, originalFilename) {
     try {
-      // Convert HEIC to JPEG using Sharp
+      // Convert HEIC to JPEG using Sharp (auto-orient and preserve EXIF/GPS metadata)
       const jpegBuffer = await sharp(inputBuffer)
+        .rotate()
+        .withMetadata()
         .jpeg({ 
           quality: this.quality,
           mozjpeg: true // Better compression

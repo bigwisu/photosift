@@ -83,9 +83,9 @@ class DateExtractor {
    * @param {string} filename - Original filename
    * @returns {Object} { date: Date, source: string }
    */
-  extractDate(filePath, filename) {
+  extractDate(filePathOrBuffer, filename, fallbackPath = null) {
     // Level 1: Try EXIF metadata
-    const exifDate = this.extractFromEXIF(filePath);
+    const exifDate = this.extractFromEXIF(filePathOrBuffer);
     if (exifDate) {
       return { date: exifDate, source: 'exif' };
     }
@@ -97,7 +97,8 @@ class DateExtractor {
     }
 
     // Level 3: Try file mtime
-    const mtimeDate = this.extractFromMtime(filePath);
+    const mtimeTarget = Buffer.isBuffer(filePathOrBuffer) ? fallbackPath : filePathOrBuffer;
+    const mtimeDate = mtimeTarget ? this.extractFromMtime(mtimeTarget) : null;
     if (mtimeDate) {
       return { date: mtimeDate, source: 'mtime' };
     }
@@ -110,9 +111,11 @@ class DateExtractor {
    * Level 1: Extract date from EXIF metadata
    * Note: WhatsApp files have NO EXIF metadata
    */
-  extractFromEXIF(filePath) {
+  extractFromEXIF(filePathOrBuffer) {
     try {
-      const buffer = fs.readFileSync(filePath);
+      const buffer = Buffer.isBuffer(filePathOrBuffer)
+        ? filePathOrBuffer
+        : fs.readFileSync(filePathOrBuffer);
       const parser = exifParser.create(buffer);
       const result = parser.parse();
 
