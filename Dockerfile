@@ -21,6 +21,7 @@ RUN apk add --no-cache \
     vips-dev \
     libheif \
     libheif-dev \
+    libheif-plugins-all \
     libde265 \
     libde265-dev \
     pkgconfig
