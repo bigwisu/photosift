@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const DateExtractor = require('./dateExtractor');
 const HeicConverter = require('./heicConverter');
+const ImageScaler = require('./imageScaler');
 
 /**
  * Move file across filesystems (handles EXDEV error)
@@ -38,6 +39,14 @@ class FileProcessor {
     this.duplicatesDir = duplicatesDir;
     this.dateExtractor = new DateExtractor();
     this.heicConverter = new HeicConverter(parseInt(process.env.HEIC_CONVERT_QUALITY) || 90);
+    this.imageScaler = new ImageScaler();
+  }
+
+  shouldScaleDown(options = {}) {
+    if (options.scaleDown !== undefined) {
+      return Boolean(options.scaleDown);
+    }
+    return process.env.IMAGE_SCALE_DOWN === 'true';
   }
 
   /**
@@ -79,7 +88,7 @@ class FileProcessor {
    * 5. Save to target directory with proper structure
    * 6. Index in database
    */
-  async processUploadedFile(fileBuffer, originalFilename, mimeType) {
+  async processUploadedFile(fileBuffer, originalFilename, mimeType, options = {}) {
     // Step 1: Convert HEIC to JPEG if enabled
     const heicAutoConvert = process.env.HEIC_AUTO_CONVERT === 'true';
     if (heicAutoConvert && this.heicConverter.isHeic(originalFilename)) {
@@ -89,6 +98,14 @@ class FileProcessor {
       originalFilename = converted.filename;
       mimeType = converted.mimeType;
       console.log(`HEIC converted to: ${originalFilename}`);
+    }
+
+    // Step 1b: Scale down image if enabled
+    let wasScaled = false;
+    if (this.shouldScaleDown(options) && this.imageScaler.isScalable(originalFilename)) {
+      const scaledResult = await this.imageScaler.scaleImage(fileBuffer, originalFilename, options);
+      fileBuffer = scaledResult.buffer;
+      wasScaled = scaledResult.scaled;
     }
 
     // Step 2: Compute hash BEFORE saving to disk
@@ -146,6 +163,7 @@ class FileProcessor {
       return {
         success: true,
         isDuplicate: false,
+        scaled: wasScaled,
         file: fileData,
         message: 'File uploaded and indexed successfully'
       };
@@ -272,24 +290,36 @@ class FileProcessor {
    * Checks against database and moves duplicates
    * HEIC-AWARE: Converts HEIC files to JPEG before processing (if enabled)
    */
-  async processInputFile(filePath, originalFilename) {
+  async processInputFile(filePath, originalFilename, options = {}) {
     // Step 1: Handle HEIC conversion if enabled
-    let fileToProcess = filePath;
     let filenameToUse = originalFilename;
+    let outputBuffer = null;
     let convertedBuffer = null;
+    let wasScaled = false;
     
     const heicAutoConvert = process.env.HEIC_AUTO_CONVERT === 'true';
     if (heicAutoConvert && this.heicConverter.isHeic(originalFilename)) {
       console.log(`Converting HEIC file from input: ${originalFilename}`);
       const converted = await this.heicConverter.convertFile(filePath);
       convertedBuffer = converted.buffer;
+      outputBuffer = convertedBuffer;
       filenameToUse = converted.filename;
       console.log(`HEIC converted to: ${filenameToUse}`);
     }
 
+    // Step 1b: Scale down image if enabled
+    if (this.shouldScaleDown(options) && this.imageScaler.isScalable(filenameToUse)) {
+      const sourceBuffer = outputBuffer || fs.readFileSync(filePath);
+      const scaledResult = await this.imageScaler.scaleImage(sourceBuffer, filenameToUse, options);
+      if (scaledResult.scaled || outputBuffer) {
+        outputBuffer = scaledResult.buffer;
+        wasScaled = scaledResult.scaled;
+      }
+    }
+
     // Step 2: Compute hash from file stream or buffer
-    const hash = convertedBuffer
-      ? this.computeHashFromBuffer(convertedBuffer)
+    const hash = outputBuffer
+      ? this.computeHashFromBuffer(outputBuffer)
       : await this.computeHashFromStream(filePath);
 
     // Step 3: Check for duplicates against indexed files
@@ -305,7 +335,7 @@ class FileProcessor {
       };
     }
 
-    // Step 4: Extract date (use converted buffer if HEIC)
+    // Step 4: Extract date (use filePath while it still exists on disk for EXIF/mtime)
     const { date, source } = convertedBuffer
       ? this.dateExtractor.extractDate(null, filenameToUse)
       : this.dateExtractor.extractDate(filePath, filenameToUse);
@@ -321,10 +351,10 @@ class FileProcessor {
     const targetFilename = this.generateUniqueFilename(targetSubDir, filenameToUse);
     const targetPath = path.join(targetSubDir, targetFilename);
     
-    if (convertedBuffer) {
-      // Write converted JPEG buffer
-      fs.writeFileSync(targetPath, convertedBuffer);
-      // Delete original HEIC file
+    if (outputBuffer) {
+      // Write converted/scaled buffer
+      fs.writeFileSync(targetPath, outputBuffer);
+      // Delete original input file
       fs.unlinkSync(filePath);
     } else {
       // Move original file (cross-filesystem safe)
@@ -356,6 +386,7 @@ class FileProcessor {
     return {
       success: true,
       isDuplicate: false,
+      scaled: wasScaled,
       file: fileData,
       message: 'File processed and indexed successfully'
     };

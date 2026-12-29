@@ -29,15 +29,15 @@ class BackgroundIndexer {
    * Start scanning input directory (for processing new uploads)
    * Returns job ID for tracking progress
    */
-  async startScanningInput() {
-    return this.startIndexing(this.inputDir, 'input');
+  async startScanningInput(options = {}) {
+    return this.startIndexing(this.inputDir, 'input', options);
   }
 
   /**
    * Start indexing a folder
    * Returns job ID for tracking progress
    */
-  async startIndexing(folderPath, mode = 'input') {
+  async startIndexing(folderPath, mode = 'input', options = {}) {
     if (this.isRunning) {
       throw new Error('Indexer is already running');
     }
@@ -48,7 +48,7 @@ class BackgroundIndexer {
     this.shouldStop = false;
 
     // Start indexing in background (don't await)
-    this.indexFolder(folderPath, this.currentJobId, mode).catch(error => {
+    this.indexFolder(folderPath, this.currentJobId, mode, options).catch(error => {
       console.error('Indexing error:', error);
       this.isRunning = false;
     });
@@ -84,7 +84,7 @@ class BackgroundIndexer {
    * INCREMENTAL: Tracks skipped files for performance metrics
    * @param {string} mode - 'target' for indexing existing files, 'input' for processing new uploads
    */
-  async indexFolder(folderPath, jobId, mode = 'input') {
+  async indexFolder(folderPath, jobId, mode = 'input', options = {}) {
     try {
       // Get all files recursively
       const files = this.getAllFiles(folderPath);
@@ -107,7 +107,7 @@ class BackgroundIndexer {
           // Use different processing method based on mode
           const result = mode === 'target'
             ? await this.fileProcessor.indexTargetFile(filePath, filename)
-            : await this.fileProcessor.processInputFile(filePath, filename);
+            : await this.fileProcessor.processInputFile(filePath, filename, options);
 
           if (result.isDuplicate) {
             duplicatesFound++;

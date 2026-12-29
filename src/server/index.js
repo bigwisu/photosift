@@ -77,6 +77,26 @@ app.get('/api/stats', (req, res) => {
   }
 });
 
+function parseScaleOptions(body = {}) {
+  const options = {};
+  if (body.scaleDown !== undefined) {
+    options.scaleDown = body.scaleDown === true || body.scaleDown === 'true';
+  }
+  if (body.maxDimension !== undefined && body.maxDimension !== '') {
+    const parsed = parseInt(body.maxDimension, 10);
+    if (!Number.isNaN(parsed)) {
+      options.maxDimension = parsed;
+    }
+  }
+  if (body.quality !== undefined && body.quality !== '') {
+    const parsed = parseInt(body.quality, 10);
+    if (!Number.isNaN(parsed)) {
+      options.quality = parsed;
+    }
+  }
+  return options;
+}
+
 /**
  * POST /api/upload
  * Upload single file
@@ -87,10 +107,12 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
+    const scaleOptions = parseScaleOptions(req.body);
     const result = await fileProcessor.processUploadedFile(
       req.file.buffer,
       req.file.originalname,
-      req.file.mimetype
+      req.file.mimetype,
+      scaleOptions
     );
 
     if (result.isDuplicate) {
@@ -114,13 +136,15 @@ app.post('/api/upload/multiple', upload.array('files', 50), async (req, res) => 
       return res.status(400).json({ error: 'No files uploaded' });
     }
 
+    const scaleOptions = parseScaleOptions(req.body);
     const results = [];
     for (const file of req.files) {
       try {
         const result = await fileProcessor.processUploadedFile(
           file.buffer,
           file.originalname,
-          file.mimetype
+          file.mimetype,
+          scaleOptions
         );
         results.push(result);
       } catch (error) {
@@ -173,7 +197,8 @@ app.post('/api/indexer/index-target', async (req, res) => {
  */
 app.post('/api/indexer/scan-input', async (req, res) => {
   try {
-    const jobId = await indexer.startScanningInput();
+    const scaleOptions = parseScaleOptions(req.body);
+    const jobId = await indexer.startScanningInput(scaleOptions);
     res.json({
       success: true,
       jobId,

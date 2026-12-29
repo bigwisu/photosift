@@ -7,6 +7,9 @@ function UploadScreen({ onUploadComplete }) {
   const [uploading, setUploading] = useState(false);
   const [uploadResults, setUploadResults] = useState(null);
   const [dragActive, setDragActive] = useState(false);
+  const [scaleDown, setScaleDown] = useState(false);
+  const [maxDimension, setMaxDimension] = useState(1920);
+  const [quality, setQuality] = useState(85);
 
   const handleFileSelect = (event) => {
     const files = Array.from(event.target.files);
@@ -44,6 +47,9 @@ function UploadScreen({ onUploadComplete }) {
 
     try {
       const formData = new FormData();
+      formData.append('scaleDown', String(scaleDown));
+      formData.append('maxDimension', String(maxDimension));
+      formData.append('quality', String(quality));
       
       if (selectedFiles.length === 1) {
         formData.append('file', selectedFiles[0]);
@@ -134,6 +140,42 @@ function UploadScreen({ onUploadComplete }) {
               {selectedFiles.length > 10 && (
                 <div className="file-item more">
                   <span>... and {selectedFiles.length - 10} more files</span>
+                </div>
+              )}
+            </div>
+            <div className="scale-options">
+              <label className="scale-checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={scaleDown}
+                  onChange={(e) => setScaleDown(e.target.checked)}
+                />
+                <span>Scale down large images before saving</span>
+              </label>
+              {scaleDown && (
+                <div className="scale-params">
+                  <label className="scale-param">
+                    <span>Max width/height:</span>
+                    <select
+                      value={maxDimension}
+                      onChange={(e) => setMaxDimension(parseInt(e.target.value, 10))}
+                    >
+                      <option value={1280}>1280 px (HD)</option>
+                      <option value={1920}>1920 px (Full HD)</option>
+                      <option value={2560}>2560 px (2K)</option>
+                      <option value={3840}>3840 px (4K)</option>
+                    </select>
+                  </label>
+                  <label className="scale-param">
+                    <span>Quality:</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={quality}
+                      onChange={(e) => setQuality(parseInt(e.target.value, 10) || 85)}
+                    />
+                  </label>
                 </div>
               )}
             </div>

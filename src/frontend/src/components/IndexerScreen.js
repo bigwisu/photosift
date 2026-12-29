@@ -7,6 +7,9 @@ function IndexerScreen({ onIndexComplete }) {
   const [jobs, setJobs] = useState([]);
   const [throttle, setThrottle] = useState(500);
   const [loading, setLoading] = useState(false);
+  const [scaleDown, setScaleDown] = useState(false);
+  const [maxDimension, setMaxDimension] = useState(1920);
+  const [quality, setQuality] = useState(85);
 
   useEffect(() => {
     fetchStatus();
@@ -53,7 +56,11 @@ function IndexerScreen({ onIndexComplete }) {
   const handleScanInput = async () => {
     setLoading(true);
     try {
-      await axios.post('/api/indexer/scan-input');
+      await axios.post('/api/indexer/scan-input', {
+        scaleDown,
+        maxDimension,
+        quality
+      });
       fetchStatus();
       fetchJobs();
     } catch (error) {
@@ -160,6 +167,46 @@ function IndexerScreen({ onIndexComplete }) {
             >
               ⏹️ Stop
             </button>
+          </div>
+
+          <div className="scale-options">
+            <label className="scale-checkbox-label">
+              <input
+                type="checkbox"
+                checked={scaleDown}
+                onChange={(e) => setScaleDown(e.target.checked)}
+                disabled={isRunning}
+              />
+              <span>Scale down large images during Scan Input</span>
+            </label>
+            {scaleDown && (
+              <div className="scale-params">
+                <label className="scale-param">
+                  <span>Max width/height:</span>
+                  <select
+                    value={maxDimension}
+                    onChange={(e) => setMaxDimension(parseInt(e.target.value, 10))}
+                    disabled={isRunning}
+                  >
+                    <option value={1280}>1280 px (HD)</option>
+                    <option value={1920}>1920 px (Full HD)</option>
+                    <option value={2560}>2560 px (2K)</option>
+                    <option value={3840}>3840 px (4K)</option>
+                  </select>
+                </label>
+                <label className="scale-param">
+                  <span>Quality:</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={quality}
+                    onChange={(e) => setQuality(parseInt(e.target.value, 10) || 85)}
+                    disabled={isRunning}
+                  />
+                </label>
+              </div>
+            )}
           </div>
         </div>
 
