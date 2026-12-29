@@ -8,24 +8,20 @@ RUN npm install
 COPY src/frontend/ ./
 RUN npm run build
 
-# Stage 2: Production image (Debian Bookworm for full libheif + libde265 HEIC support)
+# Stage 2: Production image (Debian Bookworm with libheif-examples for HEIC decoding)
 FROM node:18-bookworm-slim
 WORKDIR /app
 
-# Install Sharp + HEIC dependencies BEFORE npm install so Sharp compiles with system libvips/libheif/libde265
+# Install build tools for native modules + libheif-examples (heif-convert) for HEIC decoding
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     build-essential \
-    pkg-config \
-    libvips-dev \
-    libheif-dev \
-    libde265-dev \
+    libheif-examples \
     && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies (Sharp will compile against system libvips with HEIF/libde265 support)
+# Install dependencies
 COPY package*.json ./
-ENV SHARP_IGNORE_GLOBAL_LIBVIPS=0
-RUN npm install --omit=dev --build-from-source=sharp
+RUN npm install --omit=dev
 
 # Copy backend source
 COPY src/server/ ./src/server/
