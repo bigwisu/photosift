@@ -8,8 +8,8 @@ RUN npm install
 COPY src/frontend/ ./
 RUN npm run build
 
-# Stage 2: Production image (Debian Bookworm with libheif-examples for HEIC decoding)
-FROM node:18-bookworm-slim
+# Stage 2: Production image (Debian Trixie includes libheif >= 1.19 for iOS 18 / iPhone 16 Pro HEICs)
+FROM node:20-trixie-slim
 WORKDIR /app
 
 # Install build tools for native modules + libheif-examples (heif-convert) for HEIC decoding
