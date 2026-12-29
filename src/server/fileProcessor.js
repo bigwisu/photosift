@@ -93,12 +93,16 @@ class FileProcessor {
     const heicAutoConvert = process.env.HEIC_AUTO_CONVERT === 'true';
     const scaleRequested = this.shouldScaleDown(options);
     if ((heicAutoConvert || scaleRequested) && this.heicConverter.isHeic(originalFilename)) {
-      console.log(`Converting HEIC file: ${originalFilename}`);
-      const converted = await this.heicConverter.convertToJpeg(fileBuffer, originalFilename);
-      fileBuffer = converted.buffer;
-      originalFilename = converted.filename;
-      mimeType = converted.mimeType;
-      console.log(`HEIC converted to: ${originalFilename}`);
+      try {
+        console.log(`Converting HEIC file: ${originalFilename}`);
+        const converted = await this.heicConverter.convertToJpeg(fileBuffer, originalFilename);
+        fileBuffer = converted.buffer;
+        originalFilename = converted.filename;
+        mimeType = converted.mimeType;
+        console.log(`HEIC converted to: ${originalFilename}`);
+      } catch (err) {
+        console.warn(`HEIC conversion failed for ${originalFilename}, saving original HEIC:`, err.message);
+      }
     }
 
     // Step 1b: Scale down image if enabled
@@ -301,12 +305,16 @@ class FileProcessor {
     const heicAutoConvert = process.env.HEIC_AUTO_CONVERT === 'true';
     const scaleRequested = this.shouldScaleDown(options);
     if ((heicAutoConvert || scaleRequested) && this.heicConverter.isHeic(originalFilename)) {
-      console.log(`Converting HEIC file from input: ${originalFilename}`);
-      const converted = await this.heicConverter.convertFile(filePath);
-      convertedBuffer = converted.buffer;
-      outputBuffer = convertedBuffer;
-      filenameToUse = converted.filename;
-      console.log(`HEIC converted to: ${filenameToUse}`);
+      try {
+        console.log(`Converting HEIC file from input: ${originalFilename}`);
+        const converted = await this.heicConverter.convertFile(filePath);
+        convertedBuffer = converted.buffer;
+        outputBuffer = convertedBuffer;
+        filenameToUse = converted.filename;
+        console.log(`HEIC converted to: ${filenameToUse}`);
+      } catch (err) {
+        console.warn(`HEIC conversion failed for ${originalFilename}, keeping original HEIC:`, err.message);
+      }
     }
 
     // Step 1b: Scale down image if enabled
